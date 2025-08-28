@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Connections — Local</title>
+<style>
+  :root{
+    --bg:#fbf7ef; --card:#ffffff; --muted:#6b7280; --accent:#dda15e; --accent-dark:#bc6c25; --success:#059669; --danger:#dc2626;
+    --shadow: 0 6px 18px rgba(18,25,36,0.08);
+    --radius:14px;
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;background:var(--bg);color:#0f172a}
+  .wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:28px}
+  .card{width:100%;max-width:980px;background:var(--card);border-radius:18px;padding:20px;box-shadow:var(--shadow)}
+  header{display:flex;align-items:center;gap:16px;justify-content:space-between;margin-bottom:14px}
+  h1{margin:0;font-size:20px;letter-spacing:-0.2px}
+  p.sub{margin:0;color:var(--muted);font-size:13px}
+  .controls{display:flex;gap:8px;align-items:center}
+  button.btn{background:#fff;border:1px solid #e6e9ef;padding:8px 12px;border-radius:10px;font-weight:600;cursor:pointer}
+  button.primary{background:var(--accent);border:none;color:white}
+  button.primary:hover{background:var(--accent-dark)}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+  .chip{padding:8px 12px;border-radius:999px;border:1px solid #eee;background:#fff;cursor:pointer;font-weight:600}
+  .chip.active{background:#0f172a;color:white;border:none}
+  .statusrow{display:flex;gap:8px;align-items:center;margin:10px 0}
+  .lives{padding:6px 10px;border-radius:999px;background:#fff;border:1px solid #eee;font-weight:700}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}
+  .tile{background:#fff;border-radius:12px;padding:16px;text-align:center;font-weight:800;cursor:pointer;border:1px solid #f0f3f6;box-shadow:0 4px 10px rgba(15,23,42,0.04);user-select:none}
+  .tile.selected{background:#0f172a;color:white}
+  .tile.solved{opacity:0.6;cursor:default}
+  .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .message{padding:10px;border-radius:12px;background:#f8fafc;border:1px solid #eef2ff;color:#0f172a;margin-top:10px}
+  .solved-list{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+  .solved-box{padding:10px;border-radius:12px;background:#f8fafc;border:1px solid #eef2ff;font-weight:700}
+  .small{font-size:13px;color:var(--muted)}
+  .footer{display:flex;justify-content:space-between;align-items:center;margin-top:14px;gap:8px;flex-wrap:wrap}
+  .share{background:#fff;border:1px solid #e6e9ef;padding:8px 12px;border-radius:10px;cursor:pointer}
+  @media (max-width:640px){ .grid{grid-template-columns:repeat(2,1fr)} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card" role="main">
+    <header>
+      <div>
+        <h1>Connections — Local</h1>
+        <p class="sub">Group the 16 words into 4 related categories. You get 4 mistakes. Tap to select, then SUBMIT.</p>
+      </div>
+      <div class="controls">
+        <div class="lives" id="lives">Lives: 4</div>
+        <button class="btn" id="shuffleBtn" title="Shuffle board">Shuffle</button>
+      </div>
+    </header>
+
+    <div id="puzzleSelector" class="chips" aria-hidden="false"></div>
+
+    <div id="solvedArea" class="solved-list" aria-live="polite"></div>
+
+    <div id="grid" class="grid" role="grid" aria-label="game board"></div>
+
+    <div class="actions">
+      <button class="btn primary" id="submitBtn">Submit</button>
+      <button class="btn" id="clearBtn">Clear</button>
+      <button class="btn" id="restartBtn">Restart</button>
+      <div style="margin-left:auto;display:flex;gap:8px">
+        <button class="share" id="copyBtn">Copy Results</button>
+      </div>
+    </div>
+
+    <div id="message" class="message" style="display:none"></div>
+
+    <div class="footer">
+      <div class="small">Created for campus quick-play — offline & ad-free.</div>
+      <div class="small">Tip: Shuffle if you’re stuck.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* --- Puzzles --- */
+const PUZZLES = [
+  {
+    id: "campus-vibes-01",
+    title: "Campus Vibes",
+    categories: [
+      { name: "Coffee Shop Things", words: ["ESPRESSO","MUFFIN","BARISTA","LATTE"] },
+      { name: "Study Verbs", words: ["ANNOTATE","REVISE","HIGHLIGHT","SUMMARIZE"] },
+      { name: "Campus Buildings", words: ["LIBRARY","GYMNASIUM","AUDITORIUM","LAB"] },
+      { name: "Words with 'DORM' Hidden", words: ["RANDOM","FREEDOM","WISDOM","KINGDOM"] }
+    ]
+  },
+  {
+    id: "wordplay-02",
+    title: "Wordplay Mix",
+    categories: [
+      { name: "Synonyms for SMART", words: ["ASTUTE","BRIGHT","CLEVER","SHARP"] },
+      { name: "Follow 'GROUP'", words: ["CHAT","PROJECT","STUDY","PHOTO"] },
+      { name: "Tech Stack Terms", words: ["REACT","PYTHON","DOCKER","SQL"] },
+      { name: "Words ending in -ION", words: ["MOTION","RATION","NATION","STATION"] }
+    ]
+  },
+  {
+    id: "just-for-fun-03",
+    title: "Just For Fun",
+    categories: [
+      { name: "Breakfast Items", words: ["PANCAKE","OMELET","TOAST","CEREAL"] },
+      { name: "Start with MIC-", words: ["MICROPHONE","MICROWAVE","MICROBIAL","MICROCHIP"] },
+      { name: "Campus Clubs", words: ["ROBOTICS","DRAMA","DEBATE","PHOTOGRAPHY"] },
+      { name: "Hidden ANIMALS", words: ["CATERPILLAR","HORSEPLAY","PIGLET","SEALANT"] }
+    ]
+  }
+];
+
+// --- State ---
+let currentPuzzleIndex = 0;
+let lives = 4;
+let selection = [];
+let solved = []; // array of arrays
+const maxMistakes = 4;
+
+// --- Utils ---
+function shuffle(arr){ const a = arr.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]] } return a; }
+function el(q){ return document.querySelector(q) }
+function elAll(q){ return Array.from(document.querySelectorAll(q)) }
+
+// --- Build UI ---
+const puzzleSelector = el("#puzzleSelector");
+const grid = el("#grid");
+const livesEl = el("#lives");
+const messageEl = el("#message");
+const solvedArea = el("#solvedArea");
+const submitBtn = el("#submitBtn");
+const clearBtn = el("#clearBtn");
+const restartBtn = el("#restartBtn");
+const shuffleBtn = el("#shuffleBtn");
+const copyBtn = el("#copyBtn");
+
+function loadPuzzle(idx){
+  currentPuzzleIndex = idx;
+  selection = [];
+  solved = [];
+  lives = maxMistakes;
+  updateLives();
+  messageHide();
+  renderSelector();
+  renderBoard();
+  renderSolved();
+}
+
+function renderSelector(){
+  puzzleSelector.innerHTML = "";
+  PUZZLES.forEach((p, i) => {
+    const b = document.createElement("button");
+    b.className = "chip" + (i===currentPuzzleIndex? " active":"");
+    b.textContent = p.title;
+    b.onclick = ()=> { loadPuzzle(i) };
+    puzzleSelector.appendChild(b);
+  });
+}
+
+function getBoardWords(){
+  const p = PUZZLES[currentPuzzleIndex];
+  const all = p.categories.flatMap(c=>c.words);
+  const remaining = all.filter(w => !solved.flat().includes(w));
+  return shuffle(remaining);
+}
+
+function renderBoard(){
+  grid.innerHTML = "";
+  const words = getBoardWords();
+  words.forEach(w => {
+    const btn = document.createElement("button");
+    btn.className = "tile"+(selection.includes(w)?" selected":"");
+    btn.textContent = w;
+    if(isSolved(w)){ btn.classList.add("solved"); btn.disabled=true }
+    btn.onclick = ()=> toggleSelect(w, btn);
+    grid.appendChild(btn);
+  });
+}
+
+function isSolved(word){
+  return solved.some(group => group.includes(word));
+}
+
+function toggleSelect(word, btn){
+  if(isSolved(word)) return;
+  messageHide();
+  if(selection.includes(word)){
+    selection = selection.filter(x=>x!==word);
+  } else {
+    if(selection.length>=4){ return flashMessage("Pick only 4","error"); }
+    selection.push(word);
+  }
+  renderBoard();
+}
+
+function renderSolved(){
+  solvedArea.innerHTML = "";
+  solved.forEach((group,i) => {
+    const cat = findCategoryFor(group[0]);
+    const box = document.createElement("div");
+    box.className = "solved-box";
+    box.textContent = `${cat?.name ?? "Category"} — ${group.join(" · ")}`;
+    solvedArea.appendChild(box);
+  });
+}
+
+function findCategoryFor(word){
+  const p = PUZZLES[currentPuzzleIndex];
+  for(const cat of p.categories){
+    if(cat.words.includes(word)) return cat;
+  }
+  return null;
+}
+
+function submitGuess(){
+  if(selection.length !== 4) { flashMessage("Select 4 words before submitting","error"); return; }
+  const p = PUZZLES[currentPuzzleIndex];
+  const cats = selection.map(w => p.categories.findIndex(c => c.words.includes(w)));
+  const allSame = cats.every(c=>c===cats[0]);
+  const catIndex = cats[0];
+  // check already solved
+  const alreadySolved = solved.some(g => g.every(w=>p.categories[catIndex].words.includes(w)));
+  if(allSame && !alreadySolved){
+    solved.push(selection.slice());
+    selection = [];
+    renderSolved();
+    renderBoard();
+    messageShow("Nice! "+p.categories[catIndex].name);
+    if(solved.length===4){ messageShow("You solved it! 🎉"); }
+    return;
+  }
+  // wrong
+  lives -= 1;
+  updateLives();
+  selection = [];
+  renderBoard();
+  flashMessage("Not a group. Try again!", "error");
+  if(lives<=0){ messageShow("Out of lives — restart or pick another puzzle.","error") }
+}
+
+function updateLives(){ livesEl.textContent = "Lives: "+lives; }
+
+function clearSelection(){ selection = []; renderBoard(); messageHide(); }
+
+function restart(){ loadPuzzle(currentPuzzleIndex); }
+
+function shuffleBoard(){ selection = []; renderBoard(); messageHide(); }
+
+function messageShow(text, type="ok"){
+  messageEl.style.display = "block";
+  messageEl.textContent = text;
+  if(type==="error") messageEl.style.borderColor = "#fecaca";
+  else messageEl.style.borderColor = "#eef2ff";
+}
+
+function messageHide(){ messageEl.style.display="none"; messageEl.textContent=""; }
+
+function flashMessage(text, type){
+  messageShow(text, type);
+  // small wiggle
+  grid.animate([{transform:"translateX(-6px)"},{transform:"translateX(6px)"},{transform:"translateX(0)"}],{duration:360});
+  setTimeout(()=> messageHide(),1000);
+}
+
+function copyResults(){
+  let rows = solved.map((g,i)=>`Category ${i+1}: ${g.join(", ")}`).join("\\n");
+  if(!rows) rows = "No solved groups yet.";
+  const status = `Connections Local — ${PUZZLES[currentPuzzleIndex].title}\\n${rows}\\n`;
+  navigator.clipboard.writeText(status).then(()=>{
+    messageShow("Results copied to clipboard!");
+    setTimeout(()=>messageHide(),1200);
+  }).catch(()=> messageShow("Copy failed — your browser may block clipboard access","error"));
+}
+
+// --- Bind events ---
+submitBtn.onclick = submitGuess;
+clearBtn.onclick = clearSelection;
+restartBtn.onclick = restart;
+shuffleBtn.onclick = shuffleBoard;
+copyBtn.onclick = copyResults;
+
+// init
+loadPuzzle(0);
+
+</script>
+</body>
+</html>
